@@ -1,0 +1,400 @@
+-- ==============================================================================
+-- SPS Corps Analytics Initiative: B2B SaaS Social Media Content Pipeline
+-- Human-in-the-Loop Review Policy Database Schema (PostgreSQL 14+)
+--
+-- Target Decision Role: Social Media Content Manager / Growth Lead
+-- Case Grain: One content item lifecycle (source -> drafts -> review -> publication -> analytics)
+--
+-- Design Standards Satisfied:
+-- 1. Full relational integrity (PK, FK, CHECK constraints, non-null guarantees)
+-- 2. Temporal consistency constraints (chronology across workflow events)
+-- 3. Strict separation of operational tables and hidden oracle truth
+-- 4. Analytical views for operational throughput, review performance, and Net Economic Value (NEV)
+-- ==============================================================================
+
+-- Drop existing tables/views if re-running (clean slate setup)
+DROP VIEW IF EXISTS vw_policy_nev CASCADE;
+DROP VIEW IF EXISTS vw_review_performance CASCADE;
+DROP VIEW IF EXISTS vw_content_throughput CASCADE;
+
+DROP TABLE IF EXISTS financial_ledger CASCADE;
+DROP TABLE IF EXISTS analytics CASCADE;
+DROP TABLE IF EXISTS publications CASCADE;
+DROP TABLE IF EXISTS reviews CASCADE;
+DROP TABLE IF EXISTS drafts CASCADE;
+DROP TABLE IF EXISTS case_events CASCADE;
+DROP TABLE IF EXISTS content_cases CASCADE;
+DROP TABLE IF EXISTS sources CASCADE;
+DROP TABLE IF EXISTS reviewers CASCADE;
+DROP TABLE IF EXISTS model_tiers CASCADE;
+
+-- Hidden Oracle evaluation schema
+CREATE SCHEMA IF NOT EXISTS oracle;
+DROP TABLE IF EXISTS oracle.ground_truth_evaluations CASCADE;
+
+-- ------------------------------------------------------------------------------
+-- 1. REFERENCE TABLES
+-- ------------------------------------------------------------------------------
+
+-- Model Tiers: LLM models available for automated drafting
+CREATE TABLE model_tiers (
+    tier_id VARCHAR(50) PRIMARY KEY,
+    tier_name VARCHAR(100) NOT NULL,
+    provider VARCHAR(100) NOT NULL,
+    input_cost_per_million_tokens NUMERIC(8, 4) NOT NULL CHECK (input_cost_per_million_tokens >= 0),
+    output_cost_per_million_tokens NUMERIC(8, 4) NOT NULL CHECK (output_cost_per_million_tokens >= 0),
+    description TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE model_tiers IS 'Reference catalog of LLM models and token pricing tiers';
+
+-- Reviewers: Internal marketing team members performing human review
+CREATE TABLE reviewers (
+    reviewer_id VARCHAR(50) PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    role VARCHAR(100) NOT NULL,
+    loaded_hourly_rate NUMERIC(8, 2) NOT NULL CHECK (loaded_hourly_rate > 0),
+    speed_multiplier NUMERIC(4, 2) NOT NULL DEFAULT 1.00 CHECK (speed_multiplier > 0),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE reviewers IS 'Marketing team members participating in editorial review queue';
+
+-- ------------------------------------------------------------------------------
+-- 2. WORKFLOW & CONTENT ENTITIES
+-- ------------------------------------------------------------------------------
+
+-- Sources: Ingested articles, release notes, news feeds, and technical blog posts
+CREATE TABLE sources (
+    source_id VARCHAR(50) PRIMARY KEY,
+    source_url TEXT NOT NULL,
+    title VARCHAR(500) NOT NULL,
+    category VARCHAR(100) NOT NULL CHECK (category IN ('engineering_blog', 'product_release', 'industry_news', 'conference_talk', 'competitor_update')),
+    extracted_text_length INT NOT NULL CHECK (extracted_text_length > 0),
+    summary_text TEXT,
+    ingestion_timestamp TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE sources IS 'Candidate external content items ingested into the drafting pipeline';
+
+-- Content Cases: Master orchestrator representing one content item lifecycle
+CREATE TABLE content_cases (
+    case_id VARCHAR(50) PRIMARY KEY,
+    source_id VARCHAR(50) NOT NULL REFERENCES sources(source_id) ON DELETE RESTRICT,
+    lifecycle_status VARCHAR(50) NOT NULL CHECK (lifecycle_status IN (
+        'ingested',
+        'drafting',
+        'scored',
+        'triaged_auto_approved',
+        'pending_review',
+        'in_review',
+        'scheduled',
+        'published',
+        'rejected',
+        'archived'
+    )),
+    assigned_reviewer_id VARCHAR(50) REFERENCES reviewers(reviewer_id) ON DELETE SET NULL,
+    applied_threshold_tau NUMERIC(4, 3) CHECK (applied_threshold_tau BETWEEN 0.000 AND 1.000),
+    created_at TIMESTAMPTZ NOT NULL,
+    closed_at TIMESTAMPTZ,
+    CONSTRAINT chk_case_closure_time CHECK (closed_at IS NULL OR closed_at >= created_at)
+);
+
+COMMENT ON TABLE content_cases IS 'The central case unit linking source ingestion to downstream drafts, reviews, and publications';
+
+-- Drafts: Individual candidate social posts generated by LLMs for a case
+CREATE TABLE drafts (
+    draft_id VARCHAR(50) PRIMARY KEY,
+    case_id VARCHAR(50) NOT NULL REFERENCES content_cases(case_id) ON DELETE CASCADE,
+    platform VARCHAR(50) NOT NULL CHECK (platform IN ('linkedin', 'x')),
+    model_tier_id VARCHAR(50) NOT NULL REFERENCES model_tiers(tier_id) ON DELETE RESTRICT,
+    draft_variation_number INT NOT NULL DEFAULT 1 CHECK (draft_variation_number >= 1),
+    draft_text TEXT NOT NULL,
+    prompt_tokens INT NOT NULL CHECK (prompt_tokens > 0),
+    completion_tokens INT NOT NULL CHECK (completion_tokens > 0),
+    token_cost NUMERIC(10, 5) NOT NULL CHECK (token_cost >= 0),
+    observed_brand_score NUMERIC(5, 4) NOT NULL CHECK (observed_brand_score BETWEEN 0.0000 AND 1.0000),
+    triage_decision VARCHAR(50) NOT NULL CHECK (triage_decision IN ('auto_approve', 'route_to_review', 'auto_reject')),
+    generated_at TIMESTAMPTZ NOT NULL,
+    scored_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT chk_draft_score_time CHECK (scored_at >= generated_at)
+);
+
+COMMENT ON TABLE drafts IS 'Individual candidate posts generated and scored by automated evaluators';
+
+-- Reviews: Human editorial review actions for drafts routed to the queue
+CREATE TABLE reviews (
+    review_id VARCHAR(50) PRIMARY KEY,
+    draft_id VARCHAR(50) NOT NULL UNIQUE REFERENCES drafts(draft_id) ON DELETE CASCADE,
+    case_id VARCHAR(50) NOT NULL REFERENCES content_cases(case_id) ON DELETE CASCADE,
+    reviewer_id VARCHAR(50) NOT NULL REFERENCES reviewers(reviewer_id) ON DELETE RESTRICT,
+    review_action VARCHAR(50) NOT NULL CHECK (review_action IN ('approve', 'edit', 'reject')),
+    edit_extent VARCHAR(50) NOT NULL CHECK (edit_extent IN ('none', 'minor_polish', 'material_rewrite')),
+    edited_text TEXT,
+    review_started_at TIMESTAMPTZ NOT NULL,
+    review_completed_at TIMESTAMPTZ NOT NULL,
+    duration_minutes NUMERIC(6, 2) NOT NULL CHECK (duration_minutes >= 0),
+    labor_cost NUMERIC(10, 2) NOT NULL CHECK (labor_cost >= 0),
+    reviewer_comments TEXT,
+    CONSTRAINT chk_review_time CHECK (review_completed_at >= review_started_at),
+    CONSTRAINT chk_edit_extent_consistency CHECK (
+        (review_action = 'approve' AND edit_extent = 'none') OR
+        (review_action = 'edit' AND edit_extent IN ('minor_polish', 'material_rewrite')) OR
+        (review_action = 'reject')
+    )
+);
+
+COMMENT ON TABLE reviews IS 'Audit trail of human editor actions, duration, and labor costs';
+
+-- Publications: Posts approved (either automatically or by human) and scheduled for broadcast
+CREATE TABLE publications (
+    publication_id VARCHAR(50) PRIMARY KEY,
+    draft_id VARCHAR(50) NOT NULL UNIQUE REFERENCES drafts(draft_id) ON DELETE CASCADE,
+    case_id VARCHAR(50) NOT NULL REFERENCES content_cases(case_id) ON DELETE CASCADE,
+    platform VARCHAR(50) NOT NULL CHECK (platform IN ('linkedin', 'x')),
+    account_handle VARCHAR(100) NOT NULL,
+    final_post_text TEXT NOT NULL,
+    approval_route VARCHAR(50) NOT NULL CHECK (approval_route IN ('auto_approved', 'human_approved')),
+    scheduled_at TIMESTAMPTZ NOT NULL,
+    published_at TIMESTAMPTZ NOT NULL,
+    api_status_code INT NOT NULL DEFAULT 200 CHECK (api_status_code >= 100 AND api_status_code <= 599),
+    post_url TEXT,
+    is_brand_incident BOOLEAN NOT NULL DEFAULT FALSE,
+    incident_type VARCHAR(100) CHECK (incident_type IS NULL OR incident_type IN (
+        'technical_inaccuracy',
+        'off_brand_tone',
+        'hallucinated_feature',
+        'timing_sensitivity_backlash'
+    )),
+    incident_cost NUMERIC(12, 2) NOT NULL DEFAULT 0.00 CHECK (incident_cost >= 0),
+    CONSTRAINT chk_pub_time CHECK (published_at >= scheduled_at),
+    CONSTRAINT chk_incident_consistency CHECK (
+        (is_brand_incident = FALSE AND incident_type IS NULL AND incident_cost = 0) OR
+        (is_brand_incident = TRUE AND incident_type IS NOT NULL)
+    )
+);
+
+COMMENT ON TABLE publications IS 'Published posts and broadcast outcomes, tracking brand incident occurrences';
+
+-- Analytics: Performance metrics recorded at standardized measurement lags (1h, 24h, 72h, 168h)
+CREATE TABLE analytics (
+    analytics_id VARCHAR(50) PRIMARY KEY,
+    publication_id VARCHAR(50) NOT NULL REFERENCES publications(publication_id) ON DELETE CASCADE,
+    measurement_lag_hours INT NOT NULL CHECK (measurement_lag_hours IN (1, 24, 72, 168)),
+    recorded_at TIMESTAMPTZ NOT NULL,
+    impressions INT NOT NULL DEFAULT 0 CHECK (impressions >= 0),
+    clicks INT NOT NULL DEFAULT 0 CHECK (clicks >= 0),
+    shares INT NOT NULL DEFAULT 0 CHECK (shares >= 0),
+    reactions INT NOT NULL DEFAULT 0 CHECK (reactions >= 0),
+    comments INT NOT NULL DEFAULT 0 CHECK (comments >= 0),
+    lead_conversions INT NOT NULL DEFAULT 0 CHECK (lead_conversions >= 0),
+    estimated_lead_value NUMERIC(10, 2) NOT NULL DEFAULT 0.00 CHECK (estimated_lead_value >= 0),
+    CONSTRAINT uq_publication_lag UNIQUE (publication_id, measurement_lag_hours),
+    CONSTRAINT chk_clicks_le_impressions CHECK (clicks <= impressions)
+);
+
+COMMENT ON TABLE analytics IS 'Standardized multi-lag engagement tracking and direct lead attribution per post';
+
+-- Case Events: High-resolution process mining event log
+CREATE TABLE case_events (
+    event_id BIGSERIAL PRIMARY KEY,
+    case_id VARCHAR(50) NOT NULL REFERENCES content_cases(case_id) ON DELETE CASCADE,
+    activity_name VARCHAR(100) NOT NULL CHECK (activity_name IN (
+        'source_ingested',
+        'draft_generated',
+        'brand_scored',
+        'triage_auto_approved',
+        'triage_routed_to_review',
+        'triage_auto_rejected',
+        'review_claimed',
+        'review_completed_approved',
+        'review_completed_edited',
+        'review_completed_rejected',
+        'post_scheduled',
+        'post_published',
+        'analytics_measured',
+        'brand_incident_flagged'
+    )),
+    event_timestamp TIMESTAMPTZ NOT NULL,
+    actor_type VARCHAR(50) NOT NULL CHECK (actor_type IN ('system', 'reviewer', 'publisher_bot', 'analytics_engine')),
+    actor_id VARCHAR(50),
+    payload_metadata JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE case_events IS 'Complete process-mining event stream tracking end-to-end case transitions';
+
+-- Financial Ledger: Granular economic impact accounting
+CREATE TABLE financial_ledger (
+    entry_id BIGSERIAL PRIMARY KEY,
+    case_id VARCHAR(50) NOT NULL REFERENCES content_cases(case_id) ON DELETE CASCADE,
+    transaction_timestamp TIMESTAMPTZ NOT NULL,
+    ledger_category VARCHAR(50) NOT NULL CHECK (ledger_category IN ('cost', 'revenue', 'cost_avoidance')),
+    cost_revenue_type VARCHAR(50) NOT NULL CHECK (cost_revenue_type IN (
+        'llm_token_expense',
+        'reviewer_labor_expense',
+        'brand_incident_cleanup_cost',
+        'lead_conversion_revenue',
+        'labor_avoided_value',
+        'timeliness_decay_penalty'
+    )),
+    amount NUMERIC(12, 4) NOT NULL,
+    currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+    reference_table VARCHAR(50) NOT NULL CHECK (reference_table IN ('drafts', 'reviews', 'publications', 'analytics')),
+    reference_id VARCHAR(50) NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE financial_ledger IS 'Itemized double-entry or tagged cost/revenue ledger supporting Net Economic Value';
+
+-- ------------------------------------------------------------------------------
+-- 3. HIDDEN ORACLE SCHEMA (Evaluation Ground Truth)
+-- ------------------------------------------------------------------------------
+
+-- Ground Truth Oracle: Unobserved latent variables withheld from operational analytics
+CREATE TABLE oracle.ground_truth_evaluations (
+    draft_id VARCHAR(50) PRIMARY KEY,
+    case_id VARCHAR(50) NOT NULL,
+    true_latent_quality NUMERIC(5, 4) NOT NULL CHECK (true_latent_quality BETWEEN 0.0000 AND 1.0000),
+    measurement_noise NUMERIC(5, 4) NOT NULL,
+    true_flaw_flag BOOLEAN NOT NULL DEFAULT FALSE,
+    counterfactual_incident_prob NUMERIC(5, 4) NOT NULL CHECK (counterfactual_incident_prob BETWEEN 0.0000 AND 1.0000),
+    counterfactual_advanced_quality NUMERIC(5, 4) CHECK (counterfactual_advanced_quality BETWEEN 0.0000 AND 1.0000),
+    simulation_seed INT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+COMMENT ON TABLE oracle.ground_truth_evaluations IS 'Withheld ground-truth latent quality and counterfactual parameters for policy evaluation';
+
+-- ------------------------------------------------------------------------------
+-- 4. PERFORMANCE INDEXES
+-- ------------------------------------------------------------------------------
+
+CREATE INDEX idx_content_cases_status ON content_cases(lifecycle_status);
+CREATE INDEX idx_content_cases_source ON content_cases(source_id);
+CREATE INDEX idx_content_cases_created ON content_cases(created_at);
+
+CREATE INDEX idx_drafts_case_id ON drafts(case_id);
+CREATE INDEX idx_drafts_score ON drafts(observed_brand_score);
+CREATE INDEX idx_drafts_triage ON drafts(triage_decision);
+
+CREATE INDEX idx_reviews_draft_id ON reviews(draft_id);
+CREATE INDEX idx_reviews_reviewer_id ON reviews(reviewer_id);
+CREATE INDEX idx_reviews_completed_at ON reviews(review_completed_at);
+
+CREATE INDEX idx_publications_published_at ON publications(published_at);
+CREATE INDEX idx_publications_route ON publications(approval_route);
+CREATE INDEX idx_publications_incident ON publications(is_brand_incident);
+
+CREATE INDEX idx_analytics_publication_lag ON analytics(publication_id, measurement_lag_hours);
+CREATE INDEX idx_case_events_case_timestamp ON case_events(case_id, event_timestamp);
+CREATE INDEX idx_financial_ledger_case_category ON financial_ledger(case_id, ledger_category, cost_revenue_type);
+
+-- ------------------------------------------------------------------------------
+-- 5. ANALYTICAL VIEWS
+-- ------------------------------------------------------------------------------
+
+-- View 1: Content Throughput & Cycle Time Analysis
+CREATE OR REPLACE VIEW vw_content_throughput AS
+SELECT 
+    c.case_id,
+    s.category AS source_category,
+    c.lifecycle_status,
+    c.created_at AS ingestion_time,
+    MIN(d.generated_at) AS first_draft_time,
+    MIN(r.review_started_at) AS review_queued_claimed_time,
+    MAX(r.review_completed_at) AS review_finished_time,
+    p.published_at,
+    p.approval_route,
+    -- Durations in decimal hours
+    ROUND(EXTRACT(EPOCH FROM (MIN(d.generated_at) - c.created_at))::NUMERIC / 3600, 3) AS drafting_latency_hours,
+    ROUND(EXTRACT(EPOCH FROM (MIN(r.review_started_at) - MIN(d.scored_at)))::NUMERIC / 3600, 3) AS queue_wait_hours,
+    ROUND(EXTRACT(EPOCH FROM (MAX(r.review_completed_at) - MIN(r.review_started_at)))::NUMERIC / 3600, 3) AS active_review_hours,
+    ROUND(EXTRACT(EPOCH FROM (p.published_at - c.created_at))::NUMERIC / 3600, 3) AS total_cycle_time_hours
+FROM content_cases c
+JOIN sources s ON c.source_id = s.source_id
+LEFT JOIN drafts d ON c.case_id = d.case_id
+LEFT JOIN reviews r ON c.case_id = r.case_id
+LEFT JOIN publications p ON c.case_id = p.case_id
+GROUP BY c.case_id, s.category, c.lifecycle_status, c.created_at, p.published_at, p.approval_route;
+
+COMMENT ON VIEW vw_content_throughput IS 'Cycle-time metrics across pipeline stages from ingestion to publication';
+
+-- View 2: Review Performance & Editorial Backlog
+CREATE OR REPLACE VIEW vw_review_performance AS
+SELECT 
+    r.reviewer_id,
+    rv.full_name AS reviewer_name,
+    s.category AS content_category,
+    COUNT(r.review_id) AS total_reviews_handled,
+    COUNT(CASE WHEN r.review_action = 'approve' THEN 1 END) AS approved_as_is_count,
+    COUNT(CASE WHEN r.review_action = 'edit' THEN 1 END) AS edited_count,
+    COUNT(CASE WHEN r.review_action = 'reject' THEN 1 END) AS rejected_count,
+    ROUND(AVG(r.duration_minutes), 2) AS avg_duration_minutes,
+    ROUND(SUM(r.duration_minutes) / 60.0, 2) AS total_hours_spent,
+    ROUND(SUM(r.labor_cost), 2) AS total_labor_expense,
+    ROUND(100.0 * COUNT(CASE WHEN r.review_action = 'approve' THEN 1 END) / NULLIF(COUNT(r.review_id), 0), 2) AS pct_approved_as_is,
+    ROUND(100.0 * COUNT(CASE WHEN r.review_action = 'reject' THEN 1 END) / NULLIF(COUNT(r.review_id), 0), 2) AS pct_rejected
+FROM reviews r
+JOIN reviewers rv ON r.reviewer_id = rv.reviewer_id
+JOIN content_cases c ON r.case_id = c.case_id
+JOIN sources s ON c.source_id = s.source_id
+GROUP BY r.reviewer_id, rv.full_name, s.category;
+
+COMMENT ON VIEW vw_review_performance IS 'Human editorial productivity, action distribution, and labor expenses by reviewer and topic';
+
+-- View 3: Net Economic Value (NEV) and Policy Evaluation
+CREATE OR REPLACE VIEW vw_policy_nev AS
+WITH pub_summary AS (
+    SELECT 
+        COALESCE(c.applied_threshold_tau, 0.800) AS auto_approval_threshold_tau,
+        COUNT(DISTINCT c.case_id) AS total_cases,
+        COUNT(DISTINCT d.draft_id) AS total_drafts,
+        COUNT(DISTINCT p.publication_id) AS total_publications,
+        COUNT(DISTINCT CASE WHEN p.approval_route = 'auto_approved' THEN p.publication_id END) AS auto_approved_publications,
+        COUNT(DISTINCT CASE WHEN p.approval_route = 'human_approved' THEN p.publication_id END) AS human_reviewed_publications,
+        COUNT(DISTINCT CASE WHEN p.is_brand_incident = TRUE THEN p.publication_id END) AS total_brand_incidents
+    FROM content_cases c
+    LEFT JOIN drafts d ON c.case_id = d.case_id
+    LEFT JOIN publications p ON c.case_id = p.case_id
+    GROUP BY COALESCE(c.applied_threshold_tau, 0.800)
+),
+ledger_summary AS (
+    SELECT 
+        COALESCE(c.applied_threshold_tau, 0.800) AS auto_approval_threshold_tau,
+        COALESCE(SUM(CASE WHEN fl.cost_revenue_type = 'lead_conversion_revenue' THEN fl.amount ELSE 0 END), 0) AS total_lead_revenue,
+        COALESCE(SUM(CASE WHEN fl.cost_revenue_type = 'labor_avoided_value' THEN fl.amount ELSE 0 END), 0) AS total_labor_avoided_value,
+        COALESCE(SUM(CASE WHEN fl.cost_revenue_type = 'llm_token_expense' THEN fl.amount ELSE 0 END), 0) AS total_token_expense,
+        COALESCE(SUM(CASE WHEN fl.cost_revenue_type = 'reviewer_labor_expense' THEN fl.amount ELSE 0 END), 0) AS total_reviewer_expense,
+        COALESCE(SUM(CASE WHEN fl.cost_revenue_type = 'brand_incident_cleanup_cost' THEN fl.amount ELSE 0 END), 0) AS total_incident_costs
+    FROM content_cases c
+    JOIN financial_ledger fl ON c.case_id = fl.case_id
+    GROUP BY COALESCE(c.applied_threshold_tau, 0.800)
+)
+SELECT 
+    p.auto_approval_threshold_tau,
+    p.total_cases,
+    p.total_drafts,
+    p.total_publications,
+    p.auto_approved_publications,
+    p.human_reviewed_publications,
+    p.total_brand_incidents,
+    ROUND(1000.0 * p.total_brand_incidents / NULLIF(p.total_publications, 0), 2) AS incidents_per_1000_posts,
+    ROUND(l.total_lead_revenue, 2) AS total_lead_revenue,
+    ROUND(l.total_labor_avoided_value, 2) AS total_labor_avoided_value,
+    ROUND(l.total_token_expense, 2) AS total_token_expense,
+    ROUND(l.total_reviewer_expense, 2) AS total_reviewer_expense,
+    ROUND(l.total_incident_costs, 2) AS total_incident_costs,
+    ROUND(
+        l.total_lead_revenue + l.total_labor_avoided_value - l.total_token_expense - l.total_reviewer_expense - l.total_incident_costs,
+        2
+    ) AS net_economic_value
+FROM pub_summary p
+LEFT JOIN ledger_summary l ON p.auto_approval_threshold_tau = l.auto_approval_threshold_tau;
+
+COMMENT ON VIEW vw_policy_nev IS 'Decision-support evaluation aggregate: Net Economic Value (NEV) and incident rates by auto-approval policy threshold';

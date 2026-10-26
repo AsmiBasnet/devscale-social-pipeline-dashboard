@@ -1,0 +1,4 @@
+reviewer_id,full_name,email,role,loaded_hourly_rate,speed_multiplier,is_active,created_at
+rev_01,Alex Mercer,alex.mercer@devscale.io,Social Media Content Manager / Growth Lead,55.0,1.15,True,2023-01-01T00:00:00+00:00
+rev_02,Jordan Chen,jordan.chen@devscale.io,Technical Content Writer / Developer Advocate,42.0,0.95,True,2023-01-01T00:00:00+00:00
+rev_03,Taylor Hayes,taylor.hayes@devscale.io,Marketing Operations Specialist (Part-time Reviewer),32.0,0.85,True,2023-01-01T00:00:00+00:00

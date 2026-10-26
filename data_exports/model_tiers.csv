@@ -1,0 +1,3 @@
+tier_id,tier_name,provider,input_cost_per_million_tokens,output_cost_per_million_tokens,description,created_at
+tier_std,Standard Tier (GPT-4o-mini / Claude 3 Haiku),OpenAI / Anthropic,0.15,0.6,"Fast, high-throughput utility LLM for high-volume first drafts",2023-01-01T00:00:00+00:00
+tier_adv,Advanced Tier (GPT-4o / Claude 3.5 Sonnet),OpenAI / Anthropic,2.5,10.0,High-reasoning frontier model with nuanced technical tone,2023-01-01T00:00:00+00:00

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Project Proposal: Human-in-the-Loop Review Policy for AI-Drafted B2B Social Media Content - Asmi Basnet</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    span.underline{text-decoration: underline;}
+    div.column{display: inline-block; vertical-align: top; width: 50%;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    ul.task-list{list-style: none;}
+  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.6;color:#1e293b;max-width:880px;margin:35px auto;padding:0 30px;background:#fff}
+  h1{font-size:23px;font-weight:700;color:#0f172a;border-bottom:2px solid #2563eb;padding-bottom:10px;margin-bottom:12px}
+  h2{font-size:17px;font-weight:600;color:#1e3a8a;margin-top:30px;border-bottom:1px solid #e2e8f0;padding-bottom:5px}
+  h3{font-size:14.5px;font-weight:600;color:#0f172a;margin-top:20px}
+  p,li{font-size:14px}li{margin:4px 0}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:12.5px}
+  th,td{padding:8px 11px;text-align:left;border:1px solid #cbd5e1;vertical-align:top}
+  th{background:#f1f5f9;font-weight:600}tr:nth-child(even) td{background:#f8fafc}
+  blockquote{margin:16px 0;padding:10px 16px;background:#eff6ff;border-left:4px solid #2563eb;border-radius:4px}
+  blockquote p{margin:0;font-size:13px}
+  pre{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;padding:12px 14px;overflow-x:auto;font-size:12.5px}
+  code{font-family:Consolas,monospace;background:#f1f5f9;padding:1px 4px;border-radius:3px;font-size:12.5px}
+  pre code{background:none;padding:0}
+  a{color:#2563eb;word-break:break-all}hr{border:0;border-top:1px solid #e2e8f0;margin:24px 0}
+  @media print{body{margin:0;max-width:none}}
+  </style>
+</head>
+<body>
+<h1 id="project-proposal-human-in-the-loop-review-policy-for-ai-drafted-b2b-social-media-content">Project Proposal: Human-in-the-Loop Review Policy for AI-Drafted B2B Social Media Content</h1>
+<p><strong>A decision-support analytics tool built on a synthetic, empirically calibrated relational database</strong></p>
+<p><strong>Candidate:</strong> Asmi Basnet<br />
+<strong>Program:</strong> Master of Science in Analytics, Saint Louis University<br />
+<strong>Initiative:</strong> The SPS Corps – Analytics Work<br />
+<strong>Expected Commitment:</strong> ~25 Hours / Week<br />
+<strong>Faculty Supervisor:</strong> Supervising Faculty, SPS Corps</p>
+<blockquote>
+<p><strong>Status of this document.</strong> The problem definition (Sections 1–4) and the data plan (Section 5) come first. The technology stack (Section 8) is deliberately provisional and will be finalized only after the problem is approved. Every number is labeled as <strong>[Sourced]</strong> (with a reference), <strong>[Assumption]</strong> (my design choice, to be tested by sensitivity analysis), or <strong>[To source]</strong> (evidence still to be found).</p>
+</blockquote>
+<hr />
+<h2 id="1-executive-summary">1. Executive Summary</h2>
+<p><strong>What this project is.</strong> A decision-support tool that helps one named decision-maker, the Social Media Content Manager of a small B2B software company, decide how much AI-drafted LinkedIn content can be published with little or no human review, and how much must be reviewed first. The tool sits on a reproducible, synthetic relational database that simulates the full content workflow, from source article to published post to measured performance.</p>
+<p><strong>Why the problem is worth studying (and the evidence for it).</strong></p>
+<ul>
+<li><strong>Small teams are the norm.</strong> In the Content Marketing Institute's 2025 B2B survey (980 respondents, fielded June–August 2024), 76% had a dedicated content person or team, and 54% of those teams had two to five people. "Lack of resources" was the top organizational challenge (54%). <em>[Sourced: CMI 2025]</em></li>
+<li><strong>AI drafting is widespread but loosely governed.</strong> 81% of teams use generative AI, yet only 19% have it integrated into daily workflows, and 45% have no AI usage guidelines. <em>[Sourced: CMI 2025]</em></li>
+<li><strong>Trust in AI output is limited.</strong> Respondents rated their trust in AI output as high (4%), medium (67%), low (28%). Only 17% rated AI content quality as excellent or very good. <em>[Sourced: CMI 2025]</em></li>
+<li><strong>Automated quality checks are themselves imperfect.</strong> In FaithBench, a benchmark of human-annotated LLM summary hallucinations, the balanced accuracy of all tested automatic hallucination detectors was near 50% (best about 58%) on the benchmark's challenging samples. This does not measure brand-voice scoring directly, but it is a reason not to assume an automated quality score is reliable. The project therefore models the score as a <em>noisy</em> signal of true quality. <em>[Sourced: FaithBench, Bao et al. 2024]</em></li>
+<li><strong>LinkedIn is the right primary channel.</strong> 85% of surveyed B2B marketers named LinkedIn the best-value social platform; X was named by 7%. <em>[Sourced: CMI 2025]</em></li>
+</ul>
+<p><strong>What the project does <em>not</em> claim.</strong></p>
+<ul>
+<li>It does <strong>not</strong> claim that AI drafting saves 70% of content time, nor that engagement is maintained. The earlier draft of this proposal asserted both without evidence. Weekly baseline hours, time saved, and engagement effects are <strong>inputs the model must be calibrated on, or assumptions to be stress-tested</strong>, not conclusions. A 70% reduction is kept only as one <em>target level</em> that scenario results can be compared against.</li>
+<li>It does <strong>not</strong> claim real-world validity. Synthetic data can verify the implementation logic and recover relationships built into the data-generating process; without independent real data it cannot show the policy would work at a real company. Every result will carry a validation-status label (Section 5.7).</li>
+</ul>
+<p><strong>What the project delivers.</strong> (1) A documented decision problem; (2) a PostgreSQL database with a seeded Python generator; (3) a validation suite; (4) a prediction layer for draft acceptability, assessed on discrimination and calibration; (5) a what-if engine for three bounded levers; (6) a final report showing the trade-off between reviewer hours saved and expected brand-incident cost, with uncertainty.</p>
+<hr />
+<h2 id="2-business-problem">2. Business Problem</h2>
+<h3 id="21-organization-archetype-assumption-a-stylized-archetype-not-a-real-firm">2.1 Organization archetype <em>[Assumption: a stylized archetype, not a real firm]</em></h3>
+<ul>
+<li>An early-stage B2B software company selling to developers and technical buyers.</li>
+<li>A marketing team of three: a <strong>Social Media Content Manager / Growth Lead</strong> (the decision-maker), a content writer/designer, and a part-time marketing-operations person. This fits the 2–5 person team size reported by CMI.</li>
+<li>Primary channel: <strong>LinkedIn</strong>, published through the company page plus a small number of leadership/employee accounts. X is an optional second platform and is out of the core scope.</li>
+<li>Content is mainly developer-marketing and thought-leadership posts built around external material: industry news, blog posts, open-source releases, conference talks.</li>
+</ul>
+<h3 id="22-the-problem-today-without-ai-drafting">2.2 The problem today, without AI drafting</h3>
+<ul>
+<li>Every post is researched, written, approved, and scheduled by hand by a team that also has other duties.</li>
+<li>Posts about fast-moving news lose value as time passes, so slow turnaround means missed news cycles. <em>[Assumption: modeled as a timeliness decay on expected engagement; decay rate to be calibrated]</em></li>
+<li>Output is inconsistent, and results are hard to attribute. 47% of CMI respondents named measuring content results as a top challenge. <em>[Sourced: CMI 2025]</em></li>
+</ul>
+<h3 id="23-the-problem-once-ai-drafting-is-added">2.3 The problem once AI drafting is added</h3>
+<ul>
+<li>Drafting is no longer the constraint. <strong>Review becomes the constraint.</strong> The team can generate far more candidate drafts per day than three people can read carefully.</li>
+<li>If every draft is reviewed, the reviewer becomes the bottleneck, queue delays grow, and the time-sensitivity benefit is lost.</li>
+<li>If too many drafts are auto-approved, some flawed posts (inaccurate technical claims, off-brand tone, tone-deaf timing) go out under the company's name.</li>
+<li>The company has no defensible rule for where to draw the line. 45% of marketers report having no AI usage guidelines at all. <em>[Sourced: CMI 2025]</em></li>
+<li><strong>The core problem is therefore a policy-setting problem under uncertainty:</strong> which drafts should skip review, which must be reviewed, and what does each choice cost in staff time, missed timeliness, and brand risk?</li>
+</ul>
+<h3 id="24-two-kinds-of-error-the-manager-can-make">2.4 Two kinds of error the manager can make</h3>
+<table>
+<thead>
+<tr class="header">
+<th></th>
+<th>What happens</th>
+<th>Cost mechanism (to be modeled in <code>financial_ledger</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Error A: a poor draft is published unreviewed</strong></td>
+<td>Inaccurate, off-brand, or inappropriate post goes live</td>
+<td>Expected incident cost = P(incident) × cost per incident (cleanup labor, lost leads, possible reputational harm). Incidents are <em>rare events</em>. <em>[Assumption: P and cost to be set from a stated range, then stress-tested]</em></td>
+</tr>
+<tr class="even">
+<td><strong>Error B: a good draft is reviewed unnecessarily</strong></td>
+<td>Reviewer time spent; post published later</td>
+<td>Reviewer minutes × loaded hourly rate, plus lost timeliness value. <em>[To source: hourly rate, e.g., BLS wage data; review minutes per draft]</em></td>
+</tr>
+</tbody>
+</table>
+<p>(The earlier draft called these "false positives / false negatives" without defining the positive class; the two error types above are defined explicitly instead.)</p>
+<h3 id="25-what-better-decisions-means">2.5 What "better decisions" means</h3>
+<ul>
+<li><strong>Operational:</strong> reviewer hours per week, share of drafts auto-approved, median time from source ingestion to publication, review-queue backlog.</li>
+<li><strong>Quality:</strong> brand incidents per 1,000 published posts; share of reviewed drafts that humans reject or materially edit.</li>
+<li><strong>Outcome:</strong> impressions, click-through rate, and lead conversions per post.</li>
+<li><strong>Financial (primary objective):</strong><br />
+<code>Net Economic Value (NEV) = value of leads + labor cost avoided − token/API cost − reviewer cost − expected incident cost</code><br />
+Each term is a column or aggregate in <code>financial_ledger</code>, so profitability is tied to a concrete mechanism rather than asserted.</li>
+</ul>
+<h3 id="26-decision-questions-and-hypotheses-replacing-the-earlier-70-research-question">2.6 Decision questions and hypotheses (replacing the earlier "70%" research question)</h3>
+<ol>
+<li><strong>Q1.</strong> What auto-approval threshold maximizes NEV while keeping the expected incident rate below a stated cap?</li>
+<li><strong>Q2.</strong> How sensitive is that threshold to the noisiness of the automated quality score?</li>
+<li><strong>Q3.</strong> At what ingestion volume does the review queue become the binding constraint?</li>
+<li><strong>Q4.</strong> Does upgrading to a more expensive model tier pay for itself through fewer rejected drafts and higher engagement? <em>(The model tier's effect on quality is an assumption; the answer is conditional on it.)</em></li>
+<li><strong>Hypothesis H1 (to be tested, not assumed):</strong> A threshold policy reduces weekly content-handling hours materially (a 70% reduction is one target level) without raising the incident rate above the cap.</li>
+</ol>
+<h3 id="27-unit-of-analysis">2.7 Unit of analysis</h3>
+<ul>
+<li><strong>Case</strong> = one <em>content item lifecycle</em>: source item → drafts → review decision → publication → performance. Row grain is stated per table in Section 5.3.</li>
+</ul>
+<hr />
+<h2 id="3-decision-maker-and-decision-framework">3. Decision-Maker and Decision Framework</h2>
+<ul>
+<li><strong>Decision-maker:</strong> Social Media Content Manager / Growth Lead.</li>
+<li><strong>Two linked decisions</strong> (the earlier draft blurred these):
+<ul>
+<li><strong>Policy decision (weekly):</strong> set the <strong>auto-approval threshold τ</strong> on the brand-alignment score, and the review band below it.</li>
+<li><strong>Case decision (daily):</strong> for each draft routed to the review queue, <strong>approve as-is, edit, or reject</strong>.</li>
+</ul></li>
+<li><strong>Information available at decision time:</strong> draft text metadata, source category, platform, model tier, automated brand score, recent approval history, current queue length. <strong>Not available:</strong> the post's eventual engagement or any incident outcome. The prediction layer may only use the former (no leakage).</li>
+<li><strong>Constraints:</strong> reviewer hours per day, a maximum number of posts per day, and a timeliness window after which a news-based post loses value.</li>
+<li><strong>Prediction target (Section 5.5):</strong> whether a draft will be <em>accepted as-is</em> by a human reviewer, predicted at the moment the draft is scored, before review.</li>
+</ul>
+<hr />
+<h2 id="4-end-to-end-workflow-tool-neutral">4. End-to-End Workflow (Tool-Neutral)</h2>
+<p>The workflow is described by stage and event, independent of any software product:</p>
+<pre><code>Source item ingested -&gt; Draft generated -&gt; Draft scored -&gt; Triage
+     Triage: score &gt;= tau  -&gt; auto-approved -&gt; scheduled
+             floor &lt;= score &lt; tau -&gt; human review -&gt; approve / edit / reject
+             score &lt; floor -&gt; auto-rejected (regenerate or discard)
+-&gt; Published -&gt; Performance measured at fixed lags -&gt; Ledger updated
+</code></pre>
+<ol>
+<li><strong>Ingestion:</strong> a source item (article, release note, talk transcript) enters the system with a category and timestamp.</li>
+<li><strong>Drafting:</strong> an LLM produces one or more LinkedIn drafts (optional X variant).</li>
+<li><strong>Scoring:</strong> an automated evaluator assigns a continuous brand-alignment score between 0 and 1.</li>
+<li><strong>Triage:</strong> the score and policy parameters route the draft to auto-approve, human review, or auto-reject.</li>
+<li><strong>Publishing:</strong> approved drafts are scheduled into posting windows.</li>
+<li><strong>Performance tracking:</strong> impressions, clicks, shares, and lead conversions are recorded at fixed lags after publication.</li>
+</ol>
+<p>Each stage writes an event to a case event log (<code>case_events</code>), so the workflow can be analyzed with process-mining methods.</p>
+<hr />
+<h2 id="5-data-plan">5. Data Plan</h2>
+<h3 id="51-approach-and-why-synthetic">5.1 Approach and why synthetic</h3>
+<ul>
+<li>No real company's workflow data is available, and none would be shareable. The project therefore generates <strong>synthetic data from a documented data-generating process (DGP)</strong> using a seeded Python generator.</li>
+<li>A synthetic design also allows a hidden "oracle" record of true draft quality and true incident status, so policies can be evaluated against ground truth, which is impossible with real data.</li>
+<li>The limitation is stated plainly: realism comes only from the calibration evidence (Section 5.6), not from the data being synthetic.</li>
+</ul>
+<h3 id="52-scale-and-period-assumption-to-be-revisited-when-evidence-is-gathered">5.2 Scale and period <em>[Assumption: to be revisited when evidence is gathered]</em></h3>
+<ul>
+<li><strong>Period:</strong> 36 months of simulated history, in a fictional calendar.</li>
+<li><strong>Volume:</strong> about 10 candidate source items per weekday, giving roughly <strong>7,800 cases</strong>, about 1.4 drafts per case (~11,000 drafts), and ~4,000–5,000 publications.</li>
+<li><strong>Largest table:</strong> <code>case_events</code>, roughly 60,000–70,000 rows. This is below the course's default of 100,000–1,000,000 rows; the shortfall is justified because a three-person team has genuinely low volume. If a larger table is required, the period or the volume multiplier (Lever 2) can scale it.</li>
+</ul>
+<h3 id="53-tables-grain-and-keys">5.3 Tables, grain, and keys</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Table</th>
+<th>Row grain</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>sources</code></td>
+<td>one ingested source item</td>
+<td>URL/category, extracted text length, ingestion timestamp</td>
+</tr>
+<tr class="even">
+<td><code>content_cases</code></td>
+<td>one case</td>
+<td>lifecycle state, links source to downstream records</td>
+</tr>
+<tr class="odd">
+<td><code>drafts</code></td>
+<td>one generated draft</td>
+<td>platform, model tier, tokens used, brand score (observed), timestamps</td>
+</tr>
+<tr class="even">
+<td><code>reviews</code></td>
+<td>one human review action</td>
+<td>action (approve/edit/reject), reviewer, review duration, edit extent</td>
+</tr>
+<tr class="odd">
+<td><code>publications</code></td>
+<td>one published post</td>
+<td>platform, account, published time, API status code</td>
+</tr>
+<tr class="even">
+<td><code>analytics</code></td>
+<td>one post at one measurement lag</td>
+<td>impressions, clicks, shares, leads at lag (1h, 24h, 72h, 7d)</td>
+</tr>
+<tr class="odd">
+<td><code>case_events</code></td>
+<td>one event in a case</td>
+<td>activity, timestamp, resource (process-mining log)</td>
+</tr>
+<tr class="even">
+<td><code>financial_ledger</code></td>
+<td>one cost or revenue entry</td>
+<td>token/API cost, reviewer cost, lead revenue, incident cost</td>
+</tr>
+<tr class="odd">
+<td><code>reviewers</code>, <code>model_tiers</code></td>
+<td>one reviewer / one tier</td>
+<td>reference tables (hourly rate, price per token)</td>
+</tr>
+<tr class="even">
+<td><code>oracle_*</code> (separate schema)</td>
+<td>one case</td>
+<td>hidden true quality and incident flag; not visible to analysts</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Primary keys on every table; foreign keys between all linked tables; CHECK constraints on scores (0–1), non-negative counts and costs, valid enumerations, and timestamp ordering.</li>
+<li><strong>Analytical views:</strong> <code>vw_content_throughput</code> (ingestion-to-publication cycle time), <code>vw_review_performance</code> (approve/edit/reject rates by reviewer and topic), <code>vw_policy_nev</code> (NEV and incident rate by threshold).</li>
+</ul>
+<h3 id="54-key-variables-and-how-each-is-generated">5.4 Key variables and how each is generated</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Variable</th>
+<th>Planned mechanism</th>
+<th>Calibration status</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Daily case arrivals</td>
+<td>Poisson with weekday pattern and occasional news-driven spikes</td>
+<td>[Assumption]</td>
+</tr>
+<tr class="even">
+<td>Latent draft quality</td>
+<td>Beta distribution, shifted by source category and model tier</td>
+<td>[Assumption]</td>
+</tr>
+<tr class="odd">
+<td>Observed brand score</td>
+<td>Latent quality + noise; noise level is a sensitivity parameter</td>
+<td>[Assumption, informed by FaithBench detector accuracy near 50%]</td>
+</tr>
+<tr class="even">
+<td>Human review outcome</td>
+<td>Multinomial choice (approve/edit/reject), depends on latent quality</td>
+<td>[Assumption]</td>
+</tr>
+<tr class="odd">
+<td>Review duration</td>
+<td>Lognormal, longer for edits</td>
+<td>[To source]</td>
+</tr>
+<tr class="even">
+<td>Impressions</td>
+<td>Heavy-tailed (negative binomial/lognormal), with posting-time, account, and timeliness effects</td>
+<td>[To source]</td>
+</tr>
+<tr class="odd">
+<td>Click-through rate</td>
+<td>Beta, depends on topic and quality</td>
+<td>[To source]</td>
+</tr>
+<tr class="even">
+<td>Lead conversions</td>
+<td>Poisson in clicks</td>
+<td>[To source]</td>
+</tr>
+<tr class="odd">
+<td>Brand incident</td>
+<td>Rare Bernoulli; probability rises as latent quality falls, and is higher if unreviewed</td>
+<td>[Assumption, wide range]</td>
+</tr>
+<tr class="even">
+<td>Token cost</td>
+<td>Tokens × price per model tier</td>
+<td>[To source: current vendor price list]</td>
+</tr>
+<tr class="odd">
+<td>Reviewer cost</td>
+<td>Minutes × loaded hourly rate</td>
+<td>[To source]</td>
+</tr>
+<tr class="even">
+<td>Missingness/latency</td>
+<td>Analytics polling delays, occasional API failures</td>
+<td>[Assumption, documented]</td>
+</tr>
+</tbody>
+</table>
+<h3 id="55-prediction-task">5.5 Prediction task</h3>
+<ul>
+<li><strong>Unit:</strong> a draft. <strong>Target:</strong> accepted as-is by the reviewer (yes/no). <strong>Prediction time:</strong> right after scoring, before review. <strong>Features allowed:</strong> pre-review variables only. <strong>Action following prediction:</strong> informs the triage band.</li>
+<li><strong>Evaluation:</strong> discrimination (AUC) and <strong>calibration</strong> (calibration plot and slope/intercept), using a time-based split. A single accuracy figure will not be reported.</li>
+</ul>
+<h3 id="56-calibration-evidence">5.6 Calibration evidence</h3>
+<ul>
+<li><strong>Sources used so far:</strong> CMI 2025 B2B report (team size, AI adoption, trust and quality ratings, platform value); FaithBench (detector reliability).</li>
+<li><strong>Source reviewed and set aside:</strong> the Casted 2022 survey (33 hours/week on content creation) covers 100 marketers at firms with at least $10M revenue, which does not match a three-person startup. It is not used as a baseline. Baseline weekly hours is therefore an <strong>explicit input range</strong>, varied in sensitivity analysis. <em>[To source]</em></li>
+<li><strong>Still to find:</strong> LinkedIn organic engagement and click-through benchmarks (vendor benchmark reports are weaker evidence and will be labeled accordingly), reviewer time per draft, loaded wage rates, current LLM token prices, brand-incident base rates.</li>
+<li>Where no source is found, the parameter is marked [Assumption] and given a range, not a point value.</li>
+</ul>
+<h3 id="57-validation-plan">5.7 Validation plan</h3>
+<ul>
+<li><strong>Integrity:</strong> uniqueness, no orphan rows, chronology (ingested &lt; drafted &lt; reviewed &lt; published), ledger reconciliation to underlying events.</li>
+<li><strong>Statistical fidelity:</strong> simulated rates and distributions compared with calibration targets within stated tolerances, including conditional relationships (not only averages), and subgroup checks.</li>
+<li><strong>Process fidelity:</strong> event sequences follow allowed transitions; durations are plausible.</li>
+<li><strong>Reproducibility:</strong> same seed gives identical output; different seeds keep target properties within tolerance.</li>
+<li><strong>Predictive validity:</strong> AUC plus calibration on held-out time periods.</li>
+<li><strong>Scenario validity:</strong> each lever has a feasible range, a stated mechanism, and sensitivity analysis on assumed effects.</li>
+<li><strong>Status labels on every reported result:</strong> <em>internally validated</em>, <em>source-calibrated</em>, or <em>assumption-based</em>. No result will be described as "realistic" or "valid" on the basis that the code runs.</li>
+</ul>
+<hr />
+<h2 id="6-what-if-scenario-analysis">6. What-If Scenario Analysis</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Lever</th>
+<th>Feasible range</th>
+<th>Mechanism affected</th>
+<th>Outputs the manager cares about</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Auto-approval threshold τ</strong></td>
+<td>0.50–0.95 [Assumption]</td>
+<td>Share of drafts reviewed vs auto-approved</td>
+<td>Reviewer hours, incident rate, NEV, time-to-publish</td>
+</tr>
+<tr class="even">
+<td><strong>Daily ingestion volume</strong></td>
+<td>0.5× to 3× baseline [Assumption]</td>
+<td>Queue load against fixed reviewer capacity</td>
+<td>Backlog, delay, missed-timeliness loss</td>
+</tr>
+<tr class="odd">
+<td><strong>Model tier</strong></td>
+<td>Standard vs advanced [Assumption: quality gain and price ratio are inputs, not findings]</td>
+<td>Draft quality distribution and token cost</td>
+<td>Rejection rate, engagement, net cost</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Combinations that make no operational sense (for example volume far above reviewer capacity with a threshold of 0.95) are flagged as infeasible.</li>
+<li>Effects that rest on assumptions are reported with sensitivity bands, not as discovered facts.</li>
+</ul>
+<hr />
+<h2 id="7-risks-and-limitations">7. Risks and Limitations</h2>
+<ul>
+<li><strong>External validity:</strong> results show how a policy behaves under <em>stated assumptions</em>, not that it works at a real company.</li>
+<li><strong>Assumption dependence:</strong> incident probability, incident cost, and model-tier effects are the most uncertain inputs; they receive the widest ranges.</li>
+<li><strong>Score reliability:</strong> if the automated score is weakly related to true quality, auto-approval is inherently risky; this is modeled, not assumed away.</li>
+<li><strong>Scope control:</strong> X, live publishing, and any real LLM integration are excluded from the core and may be added only after the core is validated.</li>
+</ul>
+<hr />
+<h2 id="8-technical-stack-provisional-to-be-finalized-after-the-problem-is-approved">8. Technical Stack (Provisional, to be finalized after the problem is approved)</h2>
+<p>The earlier stack (LangGraph, LangChain, FireCrawl, Arcade/OAuth, Slack) was designed to build a live agent. Because this project simulates the workflow with synthetic data, those tools add complexity without strengthening the analysis, so they are removed from the core.</p>
+<ul>
+<li><strong>Database:</strong> PostgreSQL (keys, constraints, views).</li>
+<li><strong>Data generation and analysis:</strong> Python 3.11+ with pandas, NumPy, SQLAlchemy/psycopg.</li>
+<li><strong>Modeling:</strong> scikit-learn and statsmodels for the prediction and calibration work.</li>
+<li><strong>Testing:</strong> pytest for integrity, process, and reproducibility checks.</li>
+<li><strong>Reporting layer:</strong> a notebook or lightweight dashboard, chosen after the schema is stable.</li>
+<li><strong>Optional extension (only after core validation):</strong> generating a handful of real LLM drafts for face-validity review.</li>
+</ul>
+<hr />
+<h2 id="9-weekly-work-plan-25-hoursweek">9. Weekly Work Plan (~25 Hours/Week)</h2>
+<p>To meet the standards of the SPS Corps analytics initiative and fulfill university and OPT requirements, the candidate will commit twenty-five hours per week across four workstreams:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Workstream</th>
+<th>Description</th>
+<th>Weekly Commitment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Problem Definition &amp; Evidence Gathering</strong></td>
+<td>Refining the decision problem, building the source and calibration registers, documenting assumptions</td>
+<td>6.0 Hours</td>
+</tr>
+<tr class="even">
+<td><strong>Database Design &amp; Data Generation</strong></td>
+<td>PostgreSQL schema, constraints, views, seeded Python generator</td>
+<td>8.0 Hours</td>
+</tr>
+<tr class="odd">
+<td><strong>Validation, Prediction &amp; Scenarios</strong></td>
+<td>Integrity and fidelity tests, prediction with calibration, what-if analysis</td>
+<td>7.0 Hours</td>
+</tr>
+<tr class="even">
+<td><strong>Documentation &amp; Reporting</strong></td>
+<td>Timesheets, version-controlled commits, design memos, final report</td>
+<td>4.0 Hours</td>
+</tr>
+<tr class="odd">
+<td><strong>Total Commitment</strong></td>
+<td><strong>Documented Applied Analytics Engagement</strong></td>
+<td><strong>25.0 Hours / Week</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Order of work:</strong> (1) confirm problem and decision-maker, (2) gather evidence, (3) conceptual model and schema, (4) small test database and integrity checks, (5) full generation and fidelity checks, (6) prediction and scenario layers, (7) formal validation and final report.</p>
+<hr />
+<h2 id="references">References</h2>
+<ul>
+<li>Content Marketing Institute. <em>B2B Content Marketing Benchmarks, Budgets, and Trends: Outlook for 2025</em> (survey of 980 B2B marketers, fielded June 25 – Aug. 16, 2024). <a href="https://contentmarketinginstitute.com/b2b-research/b2b-content-marketing-trends-research-2025">https://contentmarketinginstitute.com/b2b-research/b2b-content-marketing-trends-research-2025</a></li>
+<li>Bao, F. S., et al. <em>FaithBench: A Diverse Hallucination Benchmark for Summarization by Modern LLMs.</em> arXiv:2410.13210. <a href="https://arxiv.org/pdf/2410.13210">https://arxiv.org/pdf/2410.13210</a></li>
+<li>Casted. <em>The State of The Content Marketer Report</em> (2022; n = 100, firms ≥ $10M revenue), as reported by ContentGrip. Reviewed, not used for calibration. <a href="https://www.contentgrip.com/report-b2b-content-marketers/">https://www.contentgrip.com/report-b2b-content-marketers/</a></li>
+</ul>
+<hr />
+<p><strong>Submitted by:</strong><br />
+<strong>Asmi Basnet</strong><br />
+Saint Louis University | SPS Corps – Analytics Work</p>
+</body>
+</html>

@@ -1,0 +1,6 @@
+tier_mix,advanced_tier_share,mean_latent_quality,auto_approval_rate_pct,weekly_reviewer_hours,total_token_cost,total_labor_cost,total_lead_revenue,net_economic_value
+100% Standard Tier,0.0,0.669,26.5,6.2,13.63,40725.3,1894697.77,1811958.84
+75% Std / 25% Adv (Near-Baseline),0.25,0.699,31.0,5.8,31.52,38234.14,1934768.79,1854503.14
+50% Std / 50% Adv (Hybrid),0.5,0.729,35.5,5.5,49.41,35742.98,1974839.82,1897047.43
+25% Std / 75% Adv,0.75,0.759,40.0,5.1,67.3,33246.08,2014910.84,1939597.47
+100% Advanced Tier,1.0,0.789,44.5,4.7,85.19,30754.92,2054981.87,1982141.76
