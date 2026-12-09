@@ -13,15 +13,20 @@ Tests:
 ==============================================================================
 """
 
+import os
 import sqlite3
 import sys
 import pandas as pd
 
 
-def run_validation(db_path: str = "test_pipeline.db"):
+def run_validation(db_path: str = "b2b_social_pipeline.db"):
     print(f"==================================================================")
     print(f"[*] RUNNING AUDIT SUITE ON DATABASE: {db_path}")
     print(f"==================================================================")
+
+    if not os.path.exists(db_path):
+        print(f"[!] Database not found: {db_path}. Run `python generate_data.py` first.")
+        sys.exit(2)
 
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()
@@ -239,5 +244,5 @@ def run_validation(db_path: str = "test_pipeline.db"):
 
 
 if __name__ == "__main__":
-    db_file = sys.argv[1] if len(sys.argv) > 1 else "test_pipeline.db"
+    db_file = sys.argv[1] if len(sys.argv) > 1 else "b2b_social_pipeline.db"
     run_validation(db_file)

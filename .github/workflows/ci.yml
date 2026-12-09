@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Generate simulated database
+        run: python generate_data.py --export_dir /tmp/exports
+      - name: Validate database integrity
+        run: python validate_database.py b2b_social_pipeline.db
+      - name: Run scenario engine
+        run: python run_scenarios.py --output_dir /tmp/scenarios
+      - name: Unit tests
+        run: pytest -q
+      - name: Dashboard smoke test
+        run: |
+          python - <<'EOF'
+          from streamlit.testing.v1 import AppTest
+          at = AppTest.from_file("app.py", default_timeout=120)
+          at.run()
+          assert not at.exception, at.exception
+          print("Dashboard rendered without errors")
+          EOF

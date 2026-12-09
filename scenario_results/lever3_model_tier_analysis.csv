@@ -1,6 +1,6 @@
-tier_mix,advanced_tier_share,mean_latent_quality,auto_approval_rate_pct,weekly_reviewer_hours,total_token_cost,total_labor_cost,total_lead_revenue,net_economic_value
-100% Standard Tier,0.0,0.669,26.5,6.2,13.63,40725.3,1894697.77,1811958.84
-75% Std / 25% Adv (Near-Baseline),0.25,0.699,31.0,5.8,31.52,38234.14,1934768.79,1854503.14
-50% Std / 50% Adv (Hybrid),0.5,0.729,35.5,5.5,49.41,35742.98,1974839.82,1897047.43
-25% Std / 75% Adv,0.75,0.759,40.0,5.1,67.3,33246.08,2014910.84,1939597.47
-100% Advanced Tier,1.0,0.789,44.5,4.7,85.19,30754.92,2054981.87,1982141.76
+threshold_tau,volume_multiplier,advanced_tier_share,auto_approved_pct,routed_to_review_pct,auto_rejected_pct,weekly_drafts,weekly_reviewer_hours,capacity_utilization_pct,queue_wait_hours,total_publications,expected_incidents,incidents_per_1000,lead_revenue,reviewer_labor_cost,incident_cost,token_cost,net_economic_value,labor_avoided_memo,meets_incident_cap,meets_hours_cap,meets_wait_cap,feasible
+0.8,1.0,0.0,23.2083,55.9958,20.7959,72.6082,6.6469,44.3125,2.1549,7553.0,22.372,2.962,2073617.4401,43669.9374,42954.24,3.839,1986989.4236,13648.5133,True,True,True,True
+0.8,1.0,0.25,27.2785,53.9584,18.763,72.6082,6.3687,42.4577,2.0854,7928.6744,22.417,2.8273,2184910.4809,41842.0405,43040.7238,18.8523,2100008.8644,16042.1683,True,True,True,True
+0.8,1.0,0.5,30.7789,52.6331,16.588,72.6082,6.2073,41.3821,2.0472,8293.4496,22.7787,2.7466,2294449.7705,40782.0123,43735.0959,33.8655,2209898.7969,18100.6679,True,True,True,True
+0.8,1.0,0.75,34.2792,51.3077,14.4131,72.6082,6.046,40.3064,2.0103,8658.2248,23.1403,2.6726,2403989.0601,39721.9841,44429.4679,48.8787,2319788.7294,20159.1676,True,True,True,True
+0.8,1.0,1.0,37.7795,49.9824,12.2381,72.6082,5.8846,39.2308,1.9747,9023.0,23.502,2.6047,2513528.3496,38661.9558,45123.84,63.8919,2429678.6619,22217.6672,True,True,True,True
