@@ -5,7 +5,7 @@ One-command pipeline runner for the simulated B2B social content project.
     python run_all.py --skip-tests
     python run_all.py --dashboard   # ...then launch Streamlit
 
-Steps: generate data -> validate -> predict -> scenarios -> sensitivity -> queue replay ->
+Steps: generate data -> chunked SQLite build -> validate -> predict -> scenarios -> sensitivity -> queue replay ->
 data dictionary -> tests. Stops at the first failing step.
 """
 
@@ -20,6 +20,7 @@ PY = sys.executable
 
 STEPS = [
     ("Generate simulated database", [PY, "generate_data.py"]),
+    ("Build constrained SQLite database (chunked)", [PY, "build_database.py"]),
     ("Validate database integrity", [PY, "validate_database.py", "b2b_social_pipeline.db"]),
     ("Train & evaluate acceptance model", [PY, "predict_acceptance.py"]),
     ("Run policy scenarios", [PY, "run_scenarios.py"]),

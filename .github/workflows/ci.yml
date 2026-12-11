@@ -18,6 +18,10 @@ jobs:
         run: pip install -r requirements.txt pytest
       - name: Generate simulated database
         run: python generate_data.py --export_dir /tmp/exports
+      - name: Verify committed database chunks
+        run: python tools/pack_database.py verify
+      - name: Build constrained SQLite database in chunks
+        run: python build_database.py --csv-dir /tmp/exports
       - name: Validate database integrity
         run: python validate_database.py b2b_social_pipeline.db
       - name: Run scenario engine
