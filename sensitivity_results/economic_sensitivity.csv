@@ -1,0 +1,31 @@
+parameter,label,factor,value,volume_multiplier,recommended_tau,tau080_feasible,tau080_nev,tau080_nev_change_vs_base
+incident_cost,Incident remediation cost,0.5,960.0,1.0,0.8,True,2099264.0,21450.0
+incident_cost,Incident remediation cost,0.5,960.0,1.5,0.8,True,3148897.0,
+incident_cost,Incident remediation cost,0.75,1440.0,1.0,0.85,True,2088539.0,10725.0
+incident_cost,Incident remediation cost,0.75,1440.0,1.5,0.8,True,3132809.0,
+incident_cost,Incident remediation cost,1.0,1920.0,1.0,0.85,True,2077814.0,0.0
+incident_cost,Incident remediation cost,1.0,1920.0,1.5,0.8,True,3116721.0,
+incident_cost,Incident remediation cost,1.5,2880.0,1.0,0.85,True,2056364.0,-21450.0
+incident_cost,Incident remediation cost,1.5,2880.0,1.5,0.8,True,3084546.0,
+incident_cost,Incident remediation cost,2.0,3840.0,1.0,0.85,True,2034914.0,-42900.0
+incident_cost,Incident remediation cost,2.0,3840.0,1.5,0.8,True,3052371.0,
+lead_value,Value per qualified lead,0.5,75.0,1.0,0.85,True,996421.0,-1081393.0
+lead_value,Value per qualified lead,0.5,75.0,1.5,0.8,True,1494631.0,
+lead_value,Value per qualified lead,0.75,112.5,1.0,0.85,True,1537118.0,-540697.0
+lead_value,Value per qualified lead,0.75,112.5,1.5,0.8,True,2305676.0,
+lead_value,Value per qualified lead,1.0,150.0,1.0,0.85,True,2077814.0,0.0
+lead_value,Value per qualified lead,1.0,150.0,1.5,0.8,True,3116721.0,
+lead_value,Value per qualified lead,1.5,225.0,1.0,0.85,True,3159207.0,1081393.0
+lead_value,Value per qualified lead,1.5,225.0,1.5,0.8,True,4738811.0,
+lead_value,Value per qualified lead,2.0,300.0,1.0,0.85,True,4240601.0,2162787.0
+lead_value,Value per qualified lead,2.0,300.0,1.5,0.8,True,6360901.0,
+hourly_rate,Reviewer loaded hourly rate,0.5,21.0,1.0,0.85,True,2098842.0,21028.0
+hourly_rate,Reviewer loaded hourly rate,0.5,21.0,1.5,0.8,True,3148263.0,
+hourly_rate,Reviewer loaded hourly rate,0.75,31.5,1.0,0.85,True,2088328.0,10514.0
+hourly_rate,Reviewer loaded hourly rate,0.75,31.5,1.5,0.8,True,3132492.0,
+hourly_rate,Reviewer loaded hourly rate,1.0,42.0,1.0,0.85,True,2077814.0,0.0
+hourly_rate,Reviewer loaded hourly rate,1.0,42.0,1.5,0.8,True,3116721.0,
+hourly_rate,Reviewer loaded hourly rate,1.5,63.0,1.0,0.85,True,2056786.0,-21028.0
+hourly_rate,Reviewer loaded hourly rate,1.5,63.0,1.5,0.8,True,3085179.0,
+hourly_rate,Reviewer loaded hourly rate,2.0,84.0,1.0,0.85,True,2035758.0,-42056.0
+hourly_rate,Reviewer loaded hourly rate,2.0,84.0,1.5,0.8,True,3053637.0,
