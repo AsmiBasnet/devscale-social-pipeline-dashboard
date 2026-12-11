@@ -1,0 +1,15 @@
+{
+  "database": "b2b_social_pipeline.db",
+  "database_bytes": 44023808,
+  "database_sha256": "fd8309f817c0eb7089c89f652fcda71f9ecd52ddf5439795e18429e392753629",
+  "compression": "gzip-9 (mtime=0)",
+  "chunk_limit_mb": 20,
+  "parts": [
+    {
+      "file": "b2b_social_pipeline.db.gz.part01",
+      "bytes": 7501396,
+      "sha256": "dad55c0c67af7cf5c72eb7b046e767b494fc64cf0b819a56eff267cc3de4d3df"
+    }
+  ],
+  "note": "Simulated data. Rebuild with: python tools/pack_database.py unpack"
+}
