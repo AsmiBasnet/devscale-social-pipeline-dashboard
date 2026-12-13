@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you reference this project, please cite it as below."
+title: "Human-in-the-Loop Review Policy for AI-Drafted Social Media Content: A Decision-Support Analytics Project on Simulated Data"
+type: software
+authors:
+  - family-names: Basnet
+    given-names: Asmi
+    affiliation: "Saint Louis University, M.S. Analytics (SPS Corps Analytics Initiative)"
+repository-code: "https://github.com/AsmiBasnet/devscale-social-pipeline-dashboard"
+abstract: >-
+  A reproducible decision-support suite built on a simulated relational database of an AI-assisted
+  B2B social media content pipeline. It recommends an auto-approval threshold for LLM-drafted posts
+  that maximises net economic value subject to brand-incident, reviewer-capacity and queue-wait limits,
+  with scenario, sensitivity and review-queue prioritization analyses and an interactive Streamlit dashboard.
+keywords:
+  - decision support
+  - human-in-the-loop
+  - generative AI
+  - content operations
+  - synthetic data
+  - streamlit
+version: "1.2"
+date-released: "2026-12-13"
