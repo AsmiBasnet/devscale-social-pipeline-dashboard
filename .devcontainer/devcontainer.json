@@ -1,0 +1,15 @@
+{
+  "name": "DevScale social pipeline (simulated)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "postCreateCommand": "pip install -r requirements.txt pytest && python run_all.py --skip-tests --quiet",
+  "postAttachCommand": "echo 'Ready. Launch the dashboard with: streamlit run app.py'",
+  "forwardPorts": [8501],
+  "portsAttributes": {
+    "8501": { "label": "Streamlit dashboard", "onAutoForward": "openPreview" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "ms-toolsai.jupyter"]
+    }
+  }
+}
