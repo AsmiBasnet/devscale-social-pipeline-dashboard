@@ -1,4 +1,4 @@
-# ⚖️ AI-Drafted Social Content: Human-in-the-Loop Review Policy
+# AI-Drafted Social Content: Human-in-the-Loop Review Policy
 
 **Decision-support analytics for a simulated autonomous social media content pipeline**
 
@@ -38,13 +38,13 @@ If they review everything, the queue grows as volume grows and timely posts go s
 
 ## Dashboard
 
-![Dashboard demo: moving the threshold, scaling volume, and the Sensitivity Lab and Review Queue pages](docs/images/dashboard_demo.gif)
+![Dashboard demo: moving the threshold, scaling volume, and the Sensitivity and Review queue pages](docs/images/dashboard_demo.gif)
 
-![Policy trade-off tab](docs/images/dashboard_policy.png)
+![Review policy page](docs/images/dashboard_policy.png)
 
-![Scaling and robustness tab](docs/images/dashboard_scaling.png)
+![Growth tab](docs/images/dashboard_scaling.png)
 
-Three sliders (threshold τ, volume multiplier, advanced-model share) drive every chart live. There are seven tabs: policy trade-off, scaling & robustness, model tier, operations history, prediction model, financials, and assumptions. The app checks each policy against the three limits and recommends a threshold for the current settings.
+Three settings (threshold, draft volume, share of drafts from the advanced model) drive every number and chart. The main page states what the chosen policy does in one sentence, marks any broken limit in red, and suggests a threshold. Tabs cover the trade-off, growth, model mix, history, the prediction model, the money, and the assumptions. Three more pages: **Sensitivity**, **Review queue** and **About**.
 
 ## Key findings (simulated)
 
@@ -52,9 +52,9 @@ Three sliders (threshold τ, volume multiplier, advanced-model share) drive ever
 |---|---|---|---|---|
 | Auto-approved | 0% | 80.8% | **26.6%** | 10.7% |
 | Reviewer hours / week | 8.4 | 0.0 | **6.4** | 7.7 |
-| Incidents per 1,000 posts | 1.00 | 35.75 ❌ | **2.84** | 1.28 |
+| Incidents per 1,000 posts | 1.00 | 35.75 (over the limit) | **2.84** | 1.28 |
 | 3-year NEV | $2.11M | $1.72M | **$2.08M** | $2.11M |
-| Still within limits at 1.5× volume? | ❌ (7.3 h wait) | ❌ | **✅ (3.3 h wait)** | ❌ (5.3 h wait) |
+| Still within limits at 1.5× volume? | No (7.3 h wait) | No | **Yes (3.3 h wait)** | No (5.3 h wait) |
 
 1. **τ = 0.80 is the robust default.** At today's volume, every threshold from 0.75 up meets the limits and NEV varies by only ~1.5%, because review is cheap compared with lead value. τ = 0.80 is the best threshold that **still works after 50% growth**, where full review and τ ≥ 0.85 exceed the 4-hour queue limit. It also cuts reviewer time by 23% today.
 2. **About 1.5× volume is the ceiling for the current team.** At 2× volume no threshold satisfies all three limits, so the team would need more reviewers or better drafts.
@@ -159,17 +159,17 @@ The build is deterministic: the same CSVs and chunk size give a byte-identical f
 
 | | |
 |---|---|
-| 📓 [Notebook walkthrough](notebooks/walkthrough.ipynb) | The whole analysis in six steps with charts, readable directly on GitHub (rebuild with `python notebooks/build_walkthrough.py`) |
-| 📝 [Decision memo](docs/decision_memo.md) | One-page recommendation for a non-technical manager |
-| 🧪 [Sensitivity analysis](sensitivity_analysis.py) | Does τ = 0.80 survive a noisier scorer or different cost assumptions? Results in `sensitivity_results/` |
-| 🗂️ [Data dictionary](docs/data_dictionary.md) | All 11 tables and 108 columns, with keys, allowed values and an ER diagram (rebuilt by `tools/build_data_dictionary.py`) |
-| 🎯 [Model card](docs/model_card.md) | Intended use, features, holdout metrics and limitations of the acceptance predictor |
-| 🧪 Sensitivity Lab page | Dashboard sidebar → **Sensitivity Lab**: move scorer accuracy and cost sliders and watch the recommended τ respond |
-| 📋 Review Queue page | Dashboard sidebar → **Review Queue**: ranking the review queue by predicted acceptance clears publishable drafts **15% sooner** than first-come-first-served (2025 replay; [`queue_prioritizer.py`](queue_prioritizer.py)) |
-| ℹ️ About page | Dashboard sidebar → **About**: project summary, timeline and author |
-| ⬇️ Downloads | The policy tab's sweep table can be downloaded as CSV, and the selected policy as JSON |
-| ▶️ `python run_all.py` | Runs the whole pipeline (data → validation → model → scenarios → sensitivity → docs → tests) in about 20 seconds |
-| ☁️ Codespaces | **Code → Codespaces → Create** opens a ready-to-run environment (`.devcontainer/`), with the dashboard forwarded on port 8501 |
+| [Notebook walkthrough](notebooks/walkthrough.ipynb) | The whole analysis in six steps with charts, readable directly on GitHub (rebuild with `python notebooks/build_walkthrough.py`) |
+| [Decision memo](docs/decision_memo.md) | One-page recommendation for a non-technical manager |
+| [Sensitivity analysis](sensitivity_analysis.py) | Does τ = 0.80 survive a noisier scorer or different cost assumptions? Results in `sensitivity_results/` |
+| [Data dictionary](docs/data_dictionary.md) | All 11 tables and 108 columns, with keys, allowed values and an ER diagram (rebuilt by `tools/build_data_dictionary.py`) |
+| [Model card](docs/model_card.md) | Intended use, features, holdout metrics and limitations of the acceptance predictor |
+| Sensitivity page | Dashboard sidebar → **Sensitivity**: move scorer accuracy and cost sliders and watch the recommended τ respond |
+| Review queue page | Dashboard sidebar → **Review queue**: ranking the review queue by predicted acceptance clears publishable drafts **15% sooner** than first-come-first-served (2025 replay; [`queue_prioritizer.py`](queue_prioritizer.py)) |
+| About page | Dashboard sidebar → **About**: project summary, timeline and author |
+| Downloads | The Trade-off tab's threshold table can be downloaded as CSV, and the selected policy as JSON |
+| `python run_all.py` | Runs the whole pipeline (data → validation → model → scenarios → sensitivity → docs → tests) in about 20 seconds |
+| Codespaces | **Code → Codespaces → Create** opens a ready-to-run environment (`.devcontainer/`), with the dashboard forwarded on port 8501 |
 
 **Sensitivity headline (simulated):** halving or doubling lead value, incident cost or reviewer pay doesn't change the growth-ready threshold (0.80 at 1.5× volume). Scorer accuracy does: if the brand scorer's errors are 50% larger than simulated, τ = 0.80 exceeds the incident cap and the threshold should rise to 0.85–0.90. Measuring the scorer on real drafts is the first thing to validate.
 
@@ -177,7 +177,7 @@ The build is deterministic: the same CSVs and chunk size give a byte-identical f
 
 ## Changelog
 
-**v1.2 (Dec 2026):** notebook walkthrough, dashboard demo GIF, chunked SQLite build with keys and indexes, database committed as checksummed chunks, Sensitivity Lab and Review Queue dashboard pages, review-queue prioritizer, sensitivity analysis with tests, data dictionary generator, model card, decision memo, one-command `run_all.py`, Codespaces dev container.
+**v1.2 (Dec 2026):** notebook walkthrough, dashboard demo GIF, chunked SQLite build with keys and indexes, database committed as checksummed chunks, Sensitivity and Review queue dashboard pages, editorial redesign of the dashboard (light theme, IBM Plex Sans, plain-language summary), review-queue prioritizer, sensitivity analysis with tests, data dictionary generator, model card, decision memo, one-command `run_all.py`, Codespaces dev container.
 
 **v1.1 (Dec 2026)**
 - Added `policy_model.py` so the dashboard and scenario analysis share one engine.
